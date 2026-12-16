@@ -11,6 +11,9 @@ Used alone, it has almost no effect on the posterior.
 
 The resulting likelihood is always [`JointOnly`](@ref), as the mixture does not factorize over dimensions.
 
+The additive floor `ε` follows the robust product-of-experts idea of
+[Ben Nun et al. (2026)](https://doi.org/10.1371/journal.pcbi.1014534).
+
 ## Mixture parametrization (`α`, `A`)
 
 With probability `α` the observation is considered corrupted and a uniform density `1/A` is used instead of `ℓ`:
