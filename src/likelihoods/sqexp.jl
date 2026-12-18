@@ -10,6 +10,8 @@ Squares and then exponentiates the model prediction to obtain the likelihood.
 # defined directly through `loglike` (models the scalar sqrt-log-likelihood), not `loglike_marginal`
 likelihood_kind(::SqExpLikelihood) = JointOnly()
 
+y_dim(::SqExpLikelihood) = 1
+
 function loglike(::SqExpLikelihood, y::AbstractVector{<:Real})
     @assert length(y) == 1
     return y[1]^2
@@ -33,9 +35,9 @@ function log_likelihood_mean(::GaussianPredictive, ::SqExpLikelihood, model_post
     end
     return log_like_mean
 end
-function log_likelihood_mean(::SampledPredictive, ::SqExpLikelihood, model_post::ModelPosterior)
+function log_likelihood_mean(::SampledPredictive, like::SqExpLikelihood, model_post::ModelPosterior)
     function log_like_mean(x::AbstractVector{<:Real})
-        ys, ws = only(per_dim_predictive_samples(model_post, x))
+        ys, ws = only(per_dim_predictive_samples(like, model_post, x))
         return logsumexp((ys .^ 2) .+ log.(ws))
     end
     function log_like_mean(X::AbstractMatrix{<:Real})
@@ -58,9 +60,9 @@ function log_sq_likelihood_mean(::GaussianPredictive, ::SqExpLikelihood, model_p
     end
     return log_sq_like_mean
 end
-function log_sq_likelihood_mean(::SampledPredictive, ::SqExpLikelihood, model_post::ModelPosterior)
+function log_sq_likelihood_mean(::SampledPredictive, like::SqExpLikelihood, model_post::ModelPosterior)
     function log_sq_like_mean(x::AbstractVector{<:Real})
-        ys, ws = only(per_dim_predictive_samples(model_post, x))
+        ys, ws = only(per_dim_predictive_samples(like, model_post, x))
         return logsumexp((2 .* ys .^ 2) .+ log.(ws))
     end
     function log_sq_like_mean(X::AbstractMatrix{<:Real})

@@ -11,29 +11,29 @@ See also [`make_robust`](@ref).
 
 ## Keywords
 - `likelihoods::Vector{Likelihood}`: A vector of likelihoods to be combined.
-- `δ_ranges::Vector{UnitRange{Int}}`: A vector of ranges specifying the indices
-    of the proxy variable `δ` corresponding to each likelihood.
+- `y_ranges::Vector{UnitRange{Int}}`: A vector of ranges specifying the indices
+    of the output `y` corresponding to each likelihood.
 - `ε::Union{Nothing, Real, AbstractVector{<:Real}}`: If provided, each individual likelihood is wrapped
     in a [`RobustLikelihood`](@ref) with the additive parameter `ε` (shared, or one value per likelihood).
     Defaults to `nothing`, in which case the likelihoods are not modified.
 """
 struct CombinedLikelihood <: Likelihood
     likelihoods::Vector{Likelihood}
-    δ_ranges::Vector{UnitRange{Int}}
+    y_ranges::Vector{UnitRange{Int}}
 
-    function CombinedLikelihood(likelihoods::Vector{Likelihood}, δ_ranges::Vector{UnitRange{Int}})
+    function CombinedLikelihood(likelihoods::Vector{Likelihood}, y_ranges::Vector{UnitRange{Int}})
         @assert length(likelihoods) > 0
-        @assert length(likelihoods) == length(δ_ranges)
-        new(likelihoods, δ_ranges)
+        @assert length(likelihoods) == length(y_ranges)
+        new(likelihoods, y_ranges)
     end
 end
-function CombinedLikelihood(likelihoods, δ_ranges)
+function CombinedLikelihood(likelihoods, y_ranges)
     likelihoods = convert(Vector{Likelihood}, likelihoods)
-    δ_ranges = convert(Vector{UnitRange{Int}}, δ_ranges)
-    return CombinedLikelihood(likelihoods, δ_ranges)
+    y_ranges = convert(Vector{UnitRange{Int}}, y_ranges)
+    return CombinedLikelihood(likelihoods, y_ranges)
 end
-function CombinedLikelihood(; likelihoods, δ_ranges, ε=nothing)
-    like = CombinedLikelihood(likelihoods, δ_ranges)
+function CombinedLikelihood(; likelihoods, y_ranges, ε=nothing)
+    like = CombinedLikelihood(likelihoods, y_ranges)
     isnothing(ε) || (like = make_robust(like, ε))
     return like
 end
@@ -41,21 +41,28 @@ end
 likelihood_kind(like::CombinedLikelihood) =
     all(isa.(likelihood_kind.(like.likelihoods), Marginalizable)) ? Marginalizable() : JointOnly()
 
-function loglike_marginal(like::CombinedLikelihood, δ::AbstractVector{<:Real})
-    return vcat([loglike_marginal(l, δ[rng]) for (l, rng) in zip(like.likelihoods, like.δ_ranges)]...)
+y_dim(like::CombinedLikelihood) = maximum(last, like.y_ranges)
+
+function loglike_marginal(like::CombinedLikelihood, y::AbstractVector{<:Real})
+    return vcat([loglike_marginal(l, y[rng]) for (l, rng) in zip(like.likelihoods, like.y_ranges)]...)
 end
-function loglike_marginal(like::CombinedLikelihood, δ::AbstractVector{<:Real}, x::AbstractVector{<:Real})
-    return vcat([loglike_marginal(l, δ[rng], x) for (l, rng) in zip(like.likelihoods, like.δ_ranges)]...)
+function loglike_marginal(like::CombinedLikelihood, y::AbstractVector{<:Real}, x::AbstractVector{<:Real})
+    return vcat([loglike_marginal(l, y[rng], x) for (l, rng) in zip(like.likelihoods, like.y_ranges)]...)
+end
+
+# Split the posterior of the whole `y` vector into posteriors of the individual `y_ranges`.
+function _sub_posteriors(f, like::CombinedLikelihood, model_post::ModelPosterior)
+    if !BOSS.sliceable(model_post)
+        @error "`CombinedLikelihood` only supports sliceable `SurrogateModel`s for now."
+        throw(MethodError(f, (like, model_post)))
+    end
+    return [BOSS.DefaultModelPosterior([BOSS.slice(model_post, i) for i in rng]) for rng in like.y_ranges]
 end
 
 # Behavior doesn't depend on `predictive_kind`: each constituent likelihood handles its own kind
 # dispatch internally, so this recurses uniformly for both `GaussianPredictive`/`SampledPredictive`.
 function log_marginal_likelihood_mean(::PredictiveKind, like::CombinedLikelihood, model_post::ModelPosterior)
-    @error "`CombinedLikelihood` only supports sliceable `SurrogateModel`s for now."
-    throw(MethodError(log_marginal_likelihood_mean, (like, model_post)))
-end
-function log_marginal_likelihood_mean(::PredictiveKind, like::CombinedLikelihood, model_post::BOSS.DefaultModelPosterior)
-    model_posts = [BOSS.DefaultModelPosterior(model_post.slices[rng]) for rng in like.δ_ranges]
+    model_posts = _sub_posteriors(log_marginal_likelihood_mean, like, model_post)
     ml_means = log_marginal_likelihood_mean.(like.likelihoods, model_posts)
 
     function log_ml_mean(x::AbstractVector{<:Real})
@@ -67,21 +74,17 @@ function log_marginal_likelihood_mean(::PredictiveKind, like::CombinedLikelihood
     return log_ml_mean
 end
 
-function loglike(like::CombinedLikelihood, δ::AbstractVector{<:Real})
-    return mapreduce((l, rng) -> loglike(l, δ[rng]), +, like.likelihoods, like.δ_ranges)
+function loglike(like::CombinedLikelihood, y::AbstractVector{<:Real})
+    return mapreduce((l, rng) -> loglike(l, y[rng]), +, like.likelihoods, like.y_ranges)
 end
-function loglike(like::CombinedLikelihood, δ::AbstractVector{<:Real}, x::AbstractVector{<:Real})
-    return mapreduce((l, rng) -> loglike(l, δ[rng], x), +, like.likelihoods, like.δ_ranges)
+function loglike(like::CombinedLikelihood, y::AbstractVector{<:Real}, x::AbstractVector{<:Real})
+    return mapreduce((l, rng) -> loglike(l, y[rng], x), +, like.likelihoods, like.y_ranges)
 end
 
 # Behavior doesn't depend on `predictive_kind`: each constituent likelihood handles its own kind
 # dispatch internally, so this recurses uniformly for both `GaussianPredictive`/`SampledPredictive`.
 function log_likelihood_mean(::PredictiveKind, like::CombinedLikelihood, model_post::ModelPosterior)
-    @error "`CombinedLikelihood` only supports sliceable `SurrogateModel`s for now."
-    throw(MethodError(log_likelihood_mean, (like, model_post)))
-end
-function log_likelihood_mean(::PredictiveKind, like::CombinedLikelihood, model_post::BOSS.DefaultModelPosterior)
-    model_posts = [BOSS.DefaultModelPosterior(model_post.slices[rng]) for rng in like.δ_ranges]
+    model_posts = _sub_posteriors(log_likelihood_mean, like, model_post)
     ll_means = log_likelihood_mean.(like.likelihoods, model_posts)
 
     function log_like_mean(x::AbstractVector{<:Real})
@@ -94,11 +97,7 @@ function log_likelihood_mean(::PredictiveKind, like::CombinedLikelihood, model_p
 end
 
 function log_likelihood_variance(::PredictiveKind, like::CombinedLikelihood, model_post::ModelPosterior)
-    @error "`CombinedLikelihood` only supports sliceable `SurrogateModel`s for now."
-    throw(MethodError(log_likelihood_variance, (like, model_post)))
-end
-function log_likelihood_variance(::PredictiveKind, like::CombinedLikelihood, model_post::BOSS.DefaultModelPosterior)
-    model_posts = [BOSS.DefaultModelPosterior(model_post.slices[rng]) for rng in like.δ_ranges]
+    model_posts = _sub_posteriors(log_likelihood_variance, like, model_post)
     ll_means = log_likelihood_mean.(like.likelihoods, model_posts)
     ll_vars = log_likelihood_variance.(like.likelihoods, model_posts)
 

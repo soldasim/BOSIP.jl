@@ -43,41 +43,41 @@ The goal is to learn an approximation of the posterior ``p(x|z_o)``, describing 
 
 BOSIP.jl uses the Bayesian optimization (BO) procedure, handled by the BOSS.jl package, to efficiently train an approximation of the parameter posterior while minimizing the number of required expensive simulations.
 
-The three key parts of the method are; *the acquisition function* used to sequentially select candidate parameters for simulations, *the probabilistic surrogate model* used to obtain a cheap approximation of the simulator together with uncertainty estimates, and *the proxy variable ``\delta``* defining the exact quantitiy modeled by the surrogate model.
+The three key parts of the method are; *the acquisition function* used to sequentially select candidate parameters for simulations, *the probabilistic surrogate model* used to obtain a cheap approximation of the simulator together with uncertainty estimates, and *the modeled output ``y``* defining the exact quantity modeled by the surrogate model.
 
-## The Proxy Variable
+## The Modeled Output
 
-The user must decide, which exact quantities are to be modeled by the surrogate model as a function of the parameters ``x``. This choice is largely problem dependent and can have significant impact on the performance of the method.
+The user must decide, which exact quantity is to be modeled by the surrogate model as a function of the parameters ``x``. This is the output ``y = f(x)`` of the function `f` provided to the [`BosipProblem`](@ref). The choice is largely problem dependent and can have significant impact on the performance of the method.
 
-The expensive simulator realizes the mapping ``y = f(x)``, and the observation likelihood ``p(z|y)`` provides a closed form expression for mapping the simulation output ``y`` to the likelihood value ``\ell(x) = p(z_o|y=f(x))``. In general, the surrogate model can be used to model any quantity "between" the simulation ``y`` and the likelihood value ``\ell``. This way, the model can be used to estimate the likelihood ``\ell(x)`` while avoiding the need to evaluate the expensive simulator ``f(x)``.
+The observation likelihood ``p(z|y)`` provides a closed form expression for mapping the output ``y`` to the likelihood value ``\ell(x) = p(z_o|y=f(x))``. The function `f` can be the expensive simulator itself, or the simulator composed with a mapping into some quantity "between" the raw simulation output and the likelihood value. This way, the surrogate model can be used to estimate the likelihood ``\ell(x)`` while avoiding the need to evaluate the expensive simulator.
 
-In general, it is not always reasonable to model the simulation outputs ``y(x)`` directly. For example, if the simulation output ``y`` has a huge dimensionality, modeling it will be inefficient. The other extreme is modeling the scalar log-likelihood ``\log \ell(x)``. This, on the other hand, often discards too much information obtained from the simulator by compressing the output into a single value.
+In general, it is not always reasonable to model the raw simulation outputs directly. For example, if the simulation output has a huge dimensionality, modeling it will be inefficient. The other extreme is modeling the scalar log-likelihood ``\log \ell(x)``. This, on the other hand, often discards too much information obtained from the simulator by compressing the output into a single value.
 
-It is upon the user to define a suitable proxy variable ``\delta = \phi(y)`` to be modeled by the surrogate model. The uncertainty of the modeled proxy variable ``\delta(x)`` is then propagated into the uncertainty in the estimate of the likelihood value ``\ell(x) = p(z_o|x)``.
+The uncertainty of the modeled output ``y(x)`` is propagated into the uncertainty in the estimate of the likelihood value ``\ell(x) = p(z_o|x)``.
 
 Some examples of setting up BOSIP.jl to model different quantities are described below.
 
 ### Modeling the Simulation Output
 
-To model the simulation output, one should provide the black-box simulator directly as the ``f`` function of the [`BosipProblem`](@ref) structure, and use a suitable [`Likelihood`](@ref), which defines the whole mapping from ``y`` to ``\ell = p(z_o|y)``. For example, one may use the [`NormalLikelihood`](@ref) if the observation noise ``p(z|y)`` is assumed to be normal.
+To model the simulation output, one should provide the black-box simulator directly as the `f` function of the [`BosipProblem`](@ref) structure, and use a suitable [`Likelihood`](@ref), which defines the whole mapping from ``y`` to ``\ell = p(z_o|y)``. For example, one may use the [`NormalLikelihood`](@ref) if the observation noise ``p(z|y)`` is assumed to be normal.
 
 This way, BOSIP.jl will use the surrogate model to model the whole simulation output ``y \in \mathbb{R}^{d_y}``.
 
 ### Modeling the Log-Likelihood
 
-To model the log-likelihood, one should compose the simulator with a subsequent mapping ``\phi`` into a single function ``f`` and provide it to the [`BosipProblem`](@ref) structure. The mapping ``\phi`` should be defined as the log-pdf of the observation likelihood ``p(z|y)``. I.e. the provided function ``f`` will take the parameters ``x`` as the input, evaluate the expensive simulation ``y = f(x)``, and then map the simulation outputs ``y`` to a scalar log-likelihood value ``\log\ell = p(z_o|y)``. In this case, the [`ExpLikelihood`](@ref) should be provided as the [`Likelihood`](@ref), which then only exponentiates the log-likelihood.
+To model the log-likelihood, one should compose the simulator with a subsequent mapping into a single function `f` and provide it to the [`BosipProblem`](@ref) structure. The mapping should be defined as the log-pdf of the observation likelihood. I.e. the provided function `f` will take the parameters ``x`` as the input, evaluate the expensive simulation, and then map the raw simulation output to a scalar log-likelihood value ``\log\ell = \log p(z_o|\cdot)``. In this case, the [`ExpLikelihood`](@ref) should be provided as the [`Likelihood`](@ref), which then only exponentiates the log-likelihood.
 
 This way, BOSIP.jl will use the surrogate model to model the scalar log-likelihood ``\log p(z_o|x)``.
 
-### Modeling Arbitrary Proxy Variable
+### Modeling an Arbitrary Output
 
-To model any arbitrary proxy variable ``\delta`` by the surrogate model, do the following. Define a mapping ``\phi``, which maps the simulation outputs ``y`` to your proxy variable ``\delta`` by realizing *a part of* the observation likelihood pdf ``p(z_o|y)``. Then define a second mapping ``\psi``, such that ``(\psi \circ \phi)(y) = p(z_o|y)``. In other words, the mapping ``\psi`` realized the *remaining part* of the observation likelihood pdf.
+To model any arbitrary quantity ``y`` by the surrogate model, do the following. Define a mapping ``\phi``, which maps the raw simulation output to your quantity ``y`` by realizing *a part of* the observation likelihood pdf ``p(z_o|\cdot)``. Then define a second mapping ``\psi``, such that ``\psi(y)`` equals the whole observation likelihood ``p(z_o|\cdot)``. In other words, the mapping ``\psi`` realizes the *remaining part* of the observation likelihood pdf.
 
-Compose the expensive simulator ``y = f(x)`` and the mapping ``\psi`` into a single function `f` and provide it to the [`BosipProblem`](@ref). Define a custom [`Likelihood`](@ref), which realizes the remaining mapping ``\psi`` and provide it to the [`BosipProblem`](@ref) as the `likelihood`.
+Compose the expensive simulator and the mapping ``\phi`` into a single function `f` and provide it to the [`BosipProblem`](@ref). Define a custom [`Likelihood`](@ref), which realizes the remaining mapping ``\psi`` and provide it to the [`BosipProblem`](@ref) as the `likelihood`.
 
 ## Surrogate Model
 
-The probabilistic surrogate model is used to approximate the expensive simulator based on the data from previous simulations. It models the proxy variable ``\delta`` as a function of the parameters ``x``. It provides a posterior predictive distribution ``p(\delta|x)``, which describes the current estimate of ``\delta`` for the given ``x`` together with the uncertainty in that estimate.
+The probabilistic surrogate model is used to approximate the expensive simulator based on the data from previous simulations. It models the output ``y`` as a function of the parameters ``x``. It provides a posterior predictive distribution ``p(y|x)``, which describes the current estimate of ``y`` for the given ``x`` together with the uncertainty in that estimate.
 
 The default choice for the surrogate model is the `GaussianProcess` model.
 

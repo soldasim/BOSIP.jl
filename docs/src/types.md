@@ -4,8 +4,22 @@
 
 The `BosipProblem` structure contains all information about the inference problem, as well as the model hyperparameters.
 
+There are two ways to define a `BosipProblem`:
+
+- **Parameters and observables** (convenient): Describe the problem via [`InferenceParameter`](@ref)s and [`ObservableOutput`](@ref)s. The domain, parameter prior, likelihood, and surrogate model are set to defaults (each can be overridden by a keyword), and the inputs and outputs of the surrogate model are rescaled by the `scale` of the parameters and observables.
+- **Explicit keywords** (full control): Provide the `domain`, `model`, `likelihood`, and `x_prior` yourself. Nothing is defaulted or rescaled for you, so any `SurrogateModel` can be used as is.
+
 ```@docs
 BosipProblem
+```
+
+When using parameters and observables, everything is defined in the simulator scale, and the `scale` of each parameter and observable is only used to rescale the inputs and outputs of the surrogate model.
+
+```@docs
+InferenceParameter
+ObservableOutput
+default_surrogate
+scaled_model
 ```
 
 ## Likelihood
@@ -100,7 +114,7 @@ NormalSumLikelihood
 LogNormalSumLikelihood
 ```
 
-The `NormalDiffLikelihood` models the discrepancy `δ` directly as a zero-mean normal deviation with known `std_obs`.
+The `NormalDiffLikelihood` models the discrepancy `y` directly as a zero-mean normal deviation with known `std_obs`.
 
 ```@docs
 NormalDiffLikelihood

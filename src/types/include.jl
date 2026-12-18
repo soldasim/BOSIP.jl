@@ -1,6 +1,7 @@
 include("likelihood.jl")
 include("mc_likelihood.jl")
 include("problem.jl")
+include("parameters.jl")
 include("term_cond.jl")
 include("callback.jl")
 include("options.jl")

@@ -38,6 +38,8 @@ end
 
 likelihood_kind(::LogNormalSumLikelihood) = Marginalizable()
 
+y_dim(like::LogNormalSumLikelihood) = sum(like.sum_lengths)
+
 ### from lognormal.jl
 # _μ_log_z(log_y::Real, σ_log::Real) = log_y - (σ_log^2) / 2
 # _σ_log_z(CV::Real) = sqrt(log(1 + CV^2))

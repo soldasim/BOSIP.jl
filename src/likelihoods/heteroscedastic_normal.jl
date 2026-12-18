@@ -44,6 +44,8 @@ end
 
 likelihood_kind(::HeteroscedasticNormalLikelihood) = Marginalizable()
 
+y_dim(like::HeteroscedasticNormalLikelihood) = length(like.z_obs)
+
 function _check_elementwise(std_fn, z_obs::Vector{Float64})
     length(z_obs) > 1 || return
     odd = isodd.(eachindex(z_obs))

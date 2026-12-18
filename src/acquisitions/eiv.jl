@@ -156,7 +156,8 @@ BOSS.mean_and_var(post::_FantasyPointSlice, ::AbstractVector{<:Real}) = (post.me
 
 # Terms depending only on `x_`: `m_ = mean(x_)` and `denom = var(x_) + noise_var` per dimension.
 function _fantasy_x_query(model_post::BOSS.DefaultModelPosterior, x_::AbstractVector{<:Real}, noise_vars::AbstractVector{<:Real})
-    return map(model_post.slices, noise_vars) do base, noise_var
+    return map(eachindex(noise_vars), noise_vars) do i, noise_var
+        base = BOSS.slice(model_post, i)
         m_, v_ = mean_and_var(base, x_)
         denom = v_ + noise_var
         (; m_, denom)
@@ -165,7 +166,8 @@ end
 
 # Terms depending on `x` and `x_` but not on `y_`.
 function _fantasy_base_query(model_post::BOSS.DefaultModelPosterior, x::AbstractVector{<:Real}, x_::AbstractVector{<:Real}, x_query)
-    return map(model_post.slices, x_query) do base, xq
+    return map(eachindex(x_query), x_query) do i, xq
+        base = BOSS.slice(model_post, i)
         m0, v0 = mean_and_var(base, x)
         c = cov(base, Hcat(x, x_))[2, 1]
         (; m0, v0, c, m_=xq.m_, denom=xq.denom)

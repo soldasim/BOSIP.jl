@@ -41,11 +41,11 @@ function log_marginal_likelihood_mean(::PredictiveKind, like::Likelihood, model_
         "define `log_marginal_likelihood_mean(::GaussianPredictive, ::$(nameof(typeof(like))), ::ModelPosterior)`."
     )
     function log_ml_mean(x::AbstractVector{<:Real})
-        dims = per_dim_predictive_samples(model_post, x) # one (atoms, weights) pair per dimension
+        dims = per_dim_predictive_samples(like, model_post, x) # one (atoms, weights) pair per dimension
         return _marginal_log_means(like, dims, x)
     end
     function log_ml_mean(X::AbstractMatrix{<:Real})
-        dims = per_dim_predictive_samples(model_post, X) # each (atoms, weights) pair: (K, n) matrices
+        dims = per_dim_predictive_samples(like, model_post, X) # each (atoms, weights) pair: (K, n) matrices
         cols = [_marginal_log_means(like, [(ys[:, j], ws[:, j]) for (ys, ws) in dims], X[:, j])
                 for j in axes(X, 2)]
         return reduce(hcat, cols)
@@ -104,11 +104,11 @@ function log_sq_likelihood_mean(::PredictiveKind, like::Likelihood, model_post::
     )
     @assert BOSS.dimension_independent_given_parameters(model_post)
     function log_sq_like_mean(x::AbstractVector{<:Real})
-        dims = per_dim_predictive_samples(model_post, x)
+        dims = per_dim_predictive_samples(like, model_post, x)
         return sum(_marginal_log_means(like, dims, x; square=true))
     end
     function log_sq_like_mean(X::AbstractMatrix{<:Real})
-        dims = per_dim_predictive_samples(model_post, X)
+        dims = per_dim_predictive_samples(like, model_post, X)
         return [sum(_marginal_log_means(like, [(ys[:, j], ws[:, j]) for (ys, ws) in dims], X[:, j]; square=true))
                 for j in axes(X, 2)]
     end
@@ -120,27 +120,25 @@ function _marginal_log_means(like::Likelihood, dims, x; square::Bool=false)
     K = length(dims[1][1])
     # no preallocated `Float64` accumulator, so that the element type can be a `ForwardDiff.Dual`
     terms = map(1:K) do k
-        δ = [dims[i][1][k] for i in 1:D]
-        Lk = like_marginal(like, δ, x)
+        y = [dims[i][1][k] for i in 1:D]
+        Lk = like_marginal(like, y, x)
         [dims[i][2][k] * Lk[i]^(square ? 2 : 1) for i in 1:D]
     end
     return log.(sum(terms))
 end
 
-function per_dim_predictive_samples(model_post::BOSS.DefaultModelPosterior, x::AbstractVector{<:Real}; kwargs...)
-    @assert BOSS.sliceable(model_post) "`predictive_samples` bundling per-dimension slices of `$(typeof(model_post))` requires the underlying model to be `sliceable`."
-    return [predictive_samples(BOSS.slice(model_post, i), x; kwargs...) for i in eachindex(model_post.slices)]
-end
-function per_dim_predictive_samples(model_post::BOSS.DefaultModelPosterior, X::AbstractMatrix{<:Real}; kwargs...)
-    @assert BOSS.sliceable(model_post) "`predictive_samples` bundling per-dimension slices of `$(typeof(model_post))` requires the underlying model to be `sliceable`."
-    return [predictive_samples(BOSS.slice(model_post, i), X; kwargs...) for i in eachindex(model_post.slices)]
-end
-function per_dim_predictive_samples(model_post::ModelPosterior, x::AbstractVector{<:Real}; kwargs...)
+function per_dim_predictive_samples(like::Likelihood, model_post::ModelPosterior, x::AbstractVector{<:Real}; kwargs...)
+    if BOSS.sliceable(model_post)
+        return [predictive_samples(BOSS.slice(model_post, i), x; kwargs...) for i in 1:y_dim(like)]
+    end
     Ys, Ws = predictive_samples(model_post, x; kwargs...) # Ys: (y_dim, K), Ws: (1, K)
     ws = vec(Ws)
     return [(Ys[i, :], ws) for i in axes(Ys, 1)]
 end
-function per_dim_predictive_samples(model_post::ModelPosterior, X::AbstractMatrix{<:Real}; kwargs...)
+function per_dim_predictive_samples(like::Likelihood, model_post::ModelPosterior, X::AbstractMatrix{<:Real}; kwargs...)
+    if BOSS.sliceable(model_post)
+        return [predictive_samples(BOSS.slice(model_post, i), X; kwargs...) for i in 1:y_dim(like)]
+    end
     Ys, Ws = predictive_samples(model_post, X; kwargs...) # Ys: (y_dim, K, n), Ws: (1, K, n)
     Ws_ = Ws[1, :, :] # (K, n), the shared weights reused for every dimension
     return [(Ys[i, :, :], Ws_) for i in axes(Ys, 1)]

@@ -12,8 +12,8 @@ function log_likelihood_mean(::SampledPredictive, like::MonteCarloLikelihood, mo
     return log_likelihood_mean(GaussianPredictive(), like, model_post)
 end
 function log_likelihood_mean(::GaussianPredictive, like::MonteCarloLikelihood, model_post::ModelPosterior)
-    E = _sample_E(δ_dim(like), mc_samples(like))
-    return _integrate_over_delta(model_post, (δ, x) -> loglike(like, δ, x), E)
+    E = _sample_E(y_dim(like), mc_samples(like))
+    return _integrate_over_delta(model_post, (y, x) -> loglike(like, y, x), E)
 end
 
 function log_marginal_likelihood_mean(::SampledPredictive, like::MonteCarloLikelihood, model_post::ModelPosterior)
@@ -21,8 +21,8 @@ function log_marginal_likelihood_mean(::SampledPredictive, like::MonteCarloLikel
     return log_marginal_likelihood_mean(GaussianPredictive(), like, model_post)
 end
 function log_marginal_likelihood_mean(::GaussianPredictive, like::MonteCarloLikelihood, model_post::ModelPosterior)
-    E = _sample_E(δ_dim(like), mc_samples(like))
-    return _integrate_over_delta_marginal(model_post, (δ, x) -> loglike_marginal(like, δ, x), E)
+    E = _sample_E(y_dim(like), mc_samples(like))
+    return _integrate_over_delta_marginal(model_post, (y, x) -> loglike_marginal(like, y, x), E)
 end
 
 function log_sq_likelihood_mean(::SampledPredictive, like::MonteCarloLikelihood, model_post::ModelPosterior)
@@ -30,8 +30,8 @@ function log_sq_likelihood_mean(::SampledPredictive, like::MonteCarloLikelihood,
     return log_sq_likelihood_mean(GaussianPredictive(), like, model_post)
 end
 function log_sq_likelihood_mean(::GaussianPredictive, like::MonteCarloLikelihood, model_post::ModelPosterior)
-    E = _sample_E(δ_dim(like), mc_samples(like))
-    return _integrate_over_delta(model_post, (δ, x) -> 2 * loglike(like, δ, x), E)
+    E = _sample_E(y_dim(like), mc_samples(like))
+    return _integrate_over_delta(model_post, (y, x) -> 2 * loglike(like, y, x), E)
 end
 
 function log_likelihood_variance(::SampledPredictive, like::MonteCarloLikelihood, model_post::ModelPosterior)
@@ -39,14 +39,14 @@ function log_likelihood_variance(::SampledPredictive, like::MonteCarloLikelihood
     return log_likelihood_variance(GaussianPredictive(), like, model_post)
 end
 function log_likelihood_variance(::GaussianPredictive, like::MonteCarloLikelihood, model_post::ModelPosterior)
-    E = _sample_E(δ_dim(like), mc_samples(like))
+    E = _sample_E(y_dim(like), mc_samples(like))
 
     function log_like_var(x::AbstractVector{<:Real})
-        μ_δ, σ_δ = mean_and_std(model_post, x)
+        μ_y, σ_y = mean_and_std(model_post, x)
         
         # Monte Carlo with direct variance definition
-        δ_samples = μ_δ .+ σ_δ .* E
-        ll_samples = loglike.(Ref(like), eachcol(δ_samples), Ref(x))
+        y_samples = μ_y .+ σ_y .* E
+        ll_samples = loglike.(Ref(like), eachcol(y_samples), Ref(x))
         
         # Convert to ψ values and compute Var[ψ] = E[(ψ - E[ψ])²]
         ψ_samples = exp.(ll_samples)
@@ -70,9 +70,9 @@ function _integrate_over_delta(
     E::AbstractMatrix{<:Real}
 )
     function log_int(x::AbstractVector{<:Real})
-        μ_δ, σ_δ = mean_and_std(model_post, x)
-        δ_samples = μ_δ .+ σ_δ .* E
-        log_samples = log_func.(eachcol(δ_samples), Ref(x))
+        μ_y, σ_y = mean_and_std(model_post, x)
+        y_samples = μ_y .+ σ_y .* E
+        log_samples = log_func.(eachcol(y_samples), Ref(x))
         return log(mean(exp.(log_samples)))
     end
     function log_int(X::AbstractMatrix{<:Real})
@@ -87,10 +87,10 @@ function _integrate_over_delta_marginal(
     E::AbstractMatrix{<:Real}
 )
     function log_int(x::AbstractVector{<:Real})
-        μ_δ, σ_δ = mean_and_std(model_post, x)
-        δ_samples = μ_δ .+ σ_δ .* E
+        μ_y, σ_y = mean_and_std(model_post, x)
+        y_samples = μ_y .+ σ_y .* E
         # each log_func call returns a vector (one per obs dim); stack into (obs_dim × n_samples)
-        log_samples = hcat(log_func.(eachcol(δ_samples), Ref(x))...)
+        log_samples = hcat(log_func.(eachcol(y_samples), Ref(x))...)
         return vec(log.(mean(exp.(log_samples), dims=2)))
     end
     function log_int(X::AbstractMatrix{<:Real})

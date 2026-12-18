@@ -27,6 +27,8 @@ const GaussianLikelihood = NormalLikelihood
 
 likelihood_kind(::NormalLikelihood) = Marginalizable()
 
+y_dim(like::NormalLikelihood) = length(like.z_obs)
+
 function loglike_marginal(like::NormalLikelihood, y::AbstractVector{<:Real})
     return logpdf.(Normal.(y, like.std_obs), like.z_obs)
 end

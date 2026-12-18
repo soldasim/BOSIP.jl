@@ -12,12 +12,16 @@ with inputs and outputs of the simulator respectively, or as an instance of `BOS
 
 Currently, at least one datapoint has to be provided (purely for implementation reasons).
 
+This constructor gives full control over all components of the problem.
+For a more convenient definition with defaults, see the constructor taking
+[`InferenceParameter`](@ref)s and [`ObservableOutput`](@ref)s.
+
 # Kwargs
 
 - `f::Any`: The simulation to be queried for data.
 - `domain::Domain`: The parameter domain of the problem.
 - `acquisition::BosipAcquisition`: Defines the acquisition function.
-- `model::SurrogateModel`: The surrogate model to be used to model the proxy `δ`.
+- `model::SurrogateModel`: The surrogate model to be used to model the simulator output `y = f(x)`.
 - `likelihood::Likelihood`: The likelihood of the experiment observation `z_o`.
 - `x_prior::MultivariateDistribution`: The prior `p(x)` on the input parameters.
 - `y_sets::Union{Nothing, Matrix{Bool}}`: Optional parameter intended for advanced usage.

@@ -16,18 +16,20 @@ and define the log-likelihood and its expectation accordingly. One of:
 - **Marginalizable** — factorizes over observation dimensions (preferred when possible, as both the
     marginal and joint quantities then become available):
     - `likelihood_kind(::MyLikelihood) = Marginalizable()`
-    - `loglike_marginal(like::MyLikelihood, δ::AbstractVector{<:Real}, [x::AbstractVector{<:Real}])`
+    - `loglike_marginal(like::MyLikelihood, y::AbstractVector{<:Real}, [x::AbstractVector{<:Real}])`
     - `log_marginal_likelihood_mean(::MyLikelihood, ::ModelPosterior)`
 - **Joint-only** — does not factorize (e.g. a full-covariance likelihood):
     - `likelihood_kind(::MyLikelihood) = JointOnly()`
-    - `loglike(like::MyLikelihood, δ::AbstractVector{<:Real}, [x::AbstractVector{<:Real}])`
+    - `loglike(like::MyLikelihood, y::AbstractVector{<:Real}, [x::AbstractVector{<:Real}])`
     - `log_likelihood_mean(::MyLikelihood, ::ModelPosterior)`
 
 The input parameters `x` are optional, it is preferable to define the method without `x` if it is not needed.
 See [`LikelihoodKind`](@ref) for which fallbacks each kind provides.
 
+**Mandatory:** Define the dimension of the output `y = f(x)` consumed by the likelihood via [`y_dim`](@ref).
+
 **Optional:** For performance optimization, implement the corresponding matrix-variate methods.
-- `loglike_marginal(like::Likelihood, Δ::AbstractMatrix{<:Real}, [X::AbstractMatrix{<:Real}])` or `loglike(like::Likelihood, Δ::AbstractMatrix{<:Real}, [X::AbstractMatrix{<:Real}])`
+- `loglike_marginal(like::Likelihood, Y::AbstractMatrix{<:Real}, [X::AbstractMatrix{<:Real}])` or `loglike(like::Likelihood, Y::AbstractMatrix{<:Real}, [X::AbstractMatrix{<:Real}])`
 
 **Mandatory at least one of:** Define the likelihood variance via one of the following methods.
 - `log_sq_likelihood_mean(::Likelihood, ::ModelPosterior)`
@@ -42,8 +44,8 @@ or it is computed by definition as the difference of the mean of the square and 
 Additional provided functions which **need not be defined**:
 - `log_approx_likelihood(::Likelihood, ::ModelPosterior)`
 - `log_approx_marginal_likelihood(::Likelihood, ::ModelPosterior)` for marginalizable likelihoods
-- `like(::Likelihood, δ::AbstractVector{<:Real}, [x::AbstractVector{<:Real}])`
-- `like_marginal(::Likelihood, δ::AbstractVector{<:Real}, [x::AbstractVector{<:Real}])` for marginalizable likelihoods
+- `like(::Likelihood, y::AbstractVector{<:Real}, [x::AbstractVector{<:Real}])`
+- `like_marginal(::Likelihood, y::AbstractVector{<:Real}, [x::AbstractVector{<:Real}])` for marginalizable likelihoods
 """
 abstract type Likelihood end
 
@@ -76,10 +78,19 @@ subtype must define it, as either [`Marginalizable`](@ref) (and implement `logli
 function likelihood_kind end
 
 """
-    loglike(::Likelihood, δ::AbstractVector{<:Real}, [x::AbstractVector{<:Real}]) -> ::Real
-    loglike(::Likelihood, Δ::AbstractMatrix{<:Real}, [X::AbstractMatrix{<:Real}]) -> ::AbstractVector{<:Real}
+    y_dim(::Likelihood) -> ::Int
 
-Return the log-likelihood of the observation given the proxy variable `δ`.
+Return the dimension of the output `y` consumed by the likelihood,
+i.e. the number of outputs of the simulator `f` and the surrogate model.
+Note that this need not equal the dimension of the observation `z_obs`.
+"""
+function y_dim end
+
+"""
+    loglike(::Likelihood, y::AbstractVector{<:Real}, [x::AbstractVector{<:Real}]) -> ::Real
+    loglike(::Likelihood, Y::AbstractMatrix{<:Real}, [X::AbstractMatrix{<:Real}]) -> ::AbstractVector{<:Real}
+
+Return the log-likelihood of the observation given the output `y`.
 Rarely, some `Likelihood`s may require the input parameters `x` to compute the log-likelihood as well.
 
 For [`Marginalizable`](@ref) likelihoods the vector methods fall back on summing `loglike_marginal`
@@ -87,58 +98,58 @@ For [`Marginalizable`](@ref) likelihoods the vector methods fall back on summing
 implemented directly by the subtype, and the `x`-dependent one falls back on it. The matrix methods
 broadcast the vector methods over the columns (subtypes may override them for efficiency).
 """
-loglike(l::Likelihood, δ::AbstractVector{<:Real}) = _loglike(likelihood_kind(l), l, δ)
-loglike(l::Likelihood, δ::AbstractVector{<:Real}, x::AbstractVector{<:Real}) = _loglike(likelihood_kind(l), l, δ, x)
+loglike(l::Likelihood, y::AbstractVector{<:Real}) = _loglike(likelihood_kind(l), l, y)
+loglike(l::Likelihood, y::AbstractVector{<:Real}, x::AbstractVector{<:Real}) = _loglike(likelihood_kind(l), l, y, x)
 
 # marginalizable -> sum the marginals (with or without x)
-_loglike(::Marginalizable, l::Likelihood, δ::AbstractVector{<:Real}) = sum(loglike_marginal(l, δ))
-_loglike(::Marginalizable, l::Likelihood, δ::AbstractVector{<:Real}, x::AbstractVector{<:Real}) = sum(loglike_marginal(l, δ, x))
+_loglike(::Marginalizable, l::Likelihood, y::AbstractVector{<:Real}) = sum(loglike_marginal(l, y))
+_loglike(::Marginalizable, l::Likelihood, y::AbstractVector{<:Real}, x::AbstractVector{<:Real}) = sum(loglike_marginal(l, y, x))
 
 # joint-only -> check if a method without x exists
-_loglike(::JointOnly, l::Likelihood, δ::AbstractVector{<:Real}, x::AbstractVector{<:Real}) = loglike(l, δ)
+_loglike(::JointOnly, l::Likelihood, y::AbstractVector{<:Real}, x::AbstractVector{<:Real}) = loglike(l, y)
 
 # default broadcasting (subtypes may override the matrix methods for efficiency)
-loglike(l::Likelihood, Δ::AbstractMatrix{<:Real}) = loglike.(Ref(l), eachcol(Δ))
-loglike(l::Likelihood, Δ::AbstractMatrix{<:Real}, X::AbstractMatrix{<:Real}) = loglike.(Ref(l), eachcol(Δ), eachcol(X))
+loglike(l::Likelihood, Y::AbstractMatrix{<:Real}) = loglike.(Ref(l), eachcol(Y))
+loglike(l::Likelihood, Y::AbstractMatrix{<:Real}, X::AbstractMatrix{<:Real}) = loglike.(Ref(l), eachcol(Y), eachcol(X))
 
 """
-    loglike_marginal(like::Likelihood, δ::AbstractVector{<:Real}, [x::AbstractVector{<:Real}]) -> ::AbstractVector{<:Real}
-    loglike_marginal(like::Likelihood, Δ::AbstractMatrix{<:Real}, [X::AbstractMatrix{<:Real}]) -> ::AbstractMatrix{<:Real}
+    loglike_marginal(like::Likelihood, y::AbstractVector{<:Real}, [x::AbstractVector{<:Real}]) -> ::AbstractVector{<:Real}
+    loglike_marginal(like::Likelihood, Y::AbstractMatrix{<:Real}, [X::AbstractMatrix{<:Real}]) -> ::AbstractMatrix{<:Real}
 
-Return the per-dimension log-likelihoods of the observation given the proxy variable `δ`.
+Return the per-dimension log-likelihoods of the observation given the output `y`.
 The result is a vector with one entry per observation dimension, such that
-`sum(loglike_marginal(like, δ)) ≈ loglike(like, δ)`.
+`sum(loglike_marginal(like, y)) ≈ loglike(like, y)`.
 
-The batched method returns a matrix where each column corresponds to one sample in `Δ`.
+The batched method returns a matrix where each column corresponds to one sample in `Y`.
 Rarely, some `Likelihood`s may require the input parameters `x` to compute the log-likelihood as well.
 
-Only defined for [`Marginalizable`](@ref) likelihoods, which implement the `δ`-only method;
+Only defined for [`Marginalizable`](@ref) likelihoods, which implement the `y`-only method;
 the rest is provided by the fallbacks below.
 """
-loglike_marginal(l::Likelihood, δ::AbstractVector{<:Real}, x::AbstractVector{<:Real}) =
-    _loglike_marginal(likelihood_kind(l), l, δ, x)
+loglike_marginal(l::Likelihood, y::AbstractVector{<:Real}, x::AbstractVector{<:Real}) =
+    _loglike_marginal(likelihood_kind(l), l, y, x)
 
 # marginalizable -> check if a method without x exists
-_loglike_marginal(::Marginalizable, l::Likelihood, δ::AbstractVector{<:Real}, x::AbstractVector{<:Real}) =
-    loglike_marginal(l, δ)
+_loglike_marginal(::Marginalizable, l::Likelihood, y::AbstractVector{<:Real}, x::AbstractVector{<:Real}) =
+    loglike_marginal(l, y)
 
 # default broadcasting (subtypes may override the matrix methods for efficiency)
-loglike_marginal(l::Likelihood, Δ::AbstractMatrix{<:Real}) = hcat(loglike_marginal.(Ref(l), eachcol(Δ))...)
-loglike_marginal(l::Likelihood, Δ::AbstractMatrix{<:Real}, X::AbstractMatrix{<:Real}) = hcat(loglike_marginal.(Ref(l), eachcol(Δ), eachcol(X))...)
+loglike_marginal(l::Likelihood, Y::AbstractMatrix{<:Real}) = hcat(loglike_marginal.(Ref(l), eachcol(Y))...)
+loglike_marginal(l::Likelihood, Y::AbstractMatrix{<:Real}, X::AbstractMatrix{<:Real}) = hcat(loglike_marginal.(Ref(l), eachcol(Y), eachcol(X))...)
 
 """
-    like(::Likelihood, δ::AbstractVector{<:Real}, [x::AbstractVector{<:Real}]) -> ::Real
-    like(l::Likelihood, Δ::AbstractMatrix{<:Real}, [X::AbstractMatrix{<:Real}]) -> ::AbstractVector{<:Real}
+    like(::Likelihood, y::AbstractVector{<:Real}, [x::AbstractVector{<:Real}]) -> ::Real
+    like(l::Likelihood, Y::AbstractMatrix{<:Real}, [X::AbstractMatrix{<:Real}]) -> ::AbstractVector{<:Real}
 
-Return the likelihood of the observation given the model output `δ`.
+Return the likelihood of the observation given the model output `y`.
 """
 like(args...) = exp.(loglike(args...))
 
 """
-    like_marginal(::Likelihood, δ::AbstractVector{<:Real}, [x::AbstractVector{<:Real}]) -> ::AbstractVector{<:Real}
-    like_marginal(l::Likelihood, Δ::AbstractMatrix{<:Real}, [X::AbstractMatrix{<:Real}]) -> ::AbstractMatrix{<:Real}
+    like_marginal(::Likelihood, y::AbstractVector{<:Real}, [x::AbstractVector{<:Real}]) -> ::AbstractVector{<:Real}
+    like_marginal(l::Likelihood, Y::AbstractMatrix{<:Real}, [X::AbstractMatrix{<:Real}]) -> ::AbstractMatrix{<:Real}
 
-Return the per-dimension likelihoods of the observation given the model output `δ`.
+Return the per-dimension likelihoods of the observation given the model output `y`.
 Only defined for [`Marginalizable`](@ref) likelihoods.
 """
 like_marginal(args...) = exp.(loglike_marginal(args...))

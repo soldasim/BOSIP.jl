@@ -154,6 +154,41 @@ problem = BosipProblem(init_data;
 )
 ```
 
+## Alternative: Defining the Problem via Parameters and Observables
+
+The problem definition above gives full control over all components of the problem. Alternatively, instead of defining the domain, prior, likelihood and surrogate model one by one, the problem can be described by the [`InferenceParameter`](@ref)s and [`ObservableOutput`](@ref)s, and the remaining components are set to sensible defaults. Everything is defined in the simulator scale; the `scale` of each parameter and observable is only used to rescale the inputs and outputs of the surrogate model, so that the default surrogate hyperparameters are suitable for them.
+
+Our toy problem has two parameters and one scalar observable with a normal observation noise. We provide the name, the typical magnitude, and the bounds of each parameter, and the name, the typical magnitude, the observed value ``z_o``, and the noise deviation of the observable.
+```julia
+parameters = [
+    InferenceParameter(:x1, 1., (-5., 5.)),
+    InferenceParameter(:x2, 1., (-5., 5.)),
+]
+observables = [
+    ObservableOutput(:product, 1., 1., 0.5),
+]
+
+problem = BosipProblem(init_data.X, init_data.Y, parameters, observables;
+    f = gp_objective,
+    x_prior,
+)
+```
+
+The omitted keywords are set to the following defaults. Each of them can be overridden by providing the corresponding keyword.
+- `domain`: Given by the bounds of the parameters.
+- `x_prior`: The uniform distribution on the parameter bounds.
+- `likelihood`: Given by the likelihoods of the observables. A [`NormalLikelihood`](@ref) if all of them are normal, otherwise a [`CombinedLikelihood`](@ref).
+- `model`: The [`default_surrogate`](@ref), a Gaussian process with the Matérn``_{\frac{3}{2}}`` kernel and a low noise (the simulator is expected to be deterministic). A custom `model` is expected to work in the rescaled space and is wrapped by [`scaled_model`](@ref).
+- `acquisition`: `MaxVar()`.
+
+To use a different likelihood, or an observable with multiple outputs, provide the likelihood directly. The `scale` is either a single value shared by all outputs, or one value per output.
+```julia
+spectrum = ObservableOutput(:spectrum, [10., 100.], MvNormalLikelihood(;
+    z_obs = [12., 95.],
+    Σ_obs = [4. 0.; 0. 25.],
+))
+```
+
 ## Running BOSIP
 
 Before we run the BOSIP method, we need to define the methods used during the individual steps of the algorithm.

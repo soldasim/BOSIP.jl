@@ -2,45 +2,45 @@
 std_obs_ndl = [0.5, 1.0, 2.0]
 like_ndl    = NormalDiffLikelihood(; std_obs=std_obs_ndl)
 
-δ_ndl  = [0.1, -0.2, 0.3]
-Δ_ndl  = [0.1 0.4; -0.2 0.1; 0.3 -0.1]  # obs_dim × n_points
+y_ndl  = [0.1, -0.2, 0.3]
+Y_ndl  = [0.1 0.4; -0.2 0.1; 0.3 -0.1]  # obs_dim × n_points
 
-_ndl_expected_lm(δi) = logpdf.(Normal.(zero(std_obs_ndl), std_obs_ndl), δi)
-_ndl_expected_l(δi)  = sum(_ndl_expected_lm(δi))
+_ndl_expected_lm(yi) = logpdf.(Normal.(zero(std_obs_ndl), std_obs_ndl), yi)
+_ndl_expected_l(yi)  = sum(_ndl_expected_lm(yi))
 
 @testset "loglike_marginal" begin
-    result = loglike_marginal(like_ndl, δ_ndl)
+    result = loglike_marginal(like_ndl, y_ndl)
     @test result isa AbstractVector{<:Real}
     @test length(result) == length(std_obs_ndl)
-    @test result ≈ _ndl_expected_lm(δ_ndl)
+    @test result ≈ _ndl_expected_lm(y_ndl)
 
-    result_mat = loglike_marginal(like_ndl, Δ_ndl)
+    result_mat = loglike_marginal(like_ndl, Y_ndl)
     @test result_mat isa AbstractMatrix{<:Real}
-    @test size(result_mat) == (length(std_obs_ndl), size(Δ_ndl, 2))
-    @test result_mat[:, 1] ≈ loglike_marginal(like_ndl, Δ_ndl[:, 1])
-    @test result_mat[:, 2] ≈ loglike_marginal(like_ndl, Δ_ndl[:, 2])
+    @test size(result_mat) == (length(std_obs_ndl), size(Y_ndl, 2))
+    @test result_mat[:, 1] ≈ loglike_marginal(like_ndl, Y_ndl[:, 1])
+    @test result_mat[:, 2] ≈ loglike_marginal(like_ndl, Y_ndl[:, 2])
 end
 
 @testset "loglike" begin
-    result = loglike(like_ndl, δ_ndl)
+    result = loglike(like_ndl, y_ndl)
     @test result isa Real
-    @test result ≈ _ndl_expected_l(δ_ndl)
+    @test result ≈ _ndl_expected_l(y_ndl)
 
-    result_vec = loglike(like_ndl, Δ_ndl)
+    result_vec = loglike(like_ndl, Y_ndl)
     @test result_vec isa AbstractVector{<:Real}
-    @test length(result_vec) == size(Δ_ndl, 2)
-    @test result_vec[1] ≈ loglike(like_ndl, Δ_ndl[:, 1])
-    @test result_vec[2] ≈ loglike(like_ndl, Δ_ndl[:, 2])
+    @test length(result_vec) == size(Y_ndl, 2)
+    @test result_vec[1] ≈ loglike(like_ndl, Y_ndl[:, 1])
+    @test result_vec[2] ≈ loglike(like_ndl, Y_ndl[:, 2])
 end
 
 @testset "loglike_marginal/loglike consistency" begin
-    @test sum(loglike_marginal(like_ndl, δ_ndl)) ≈ loglike(like_ndl, δ_ndl)
-    @test vec(sum(loglike_marginal(like_ndl, Δ_ndl), dims=1)) ≈ loglike(like_ndl, Δ_ndl)
+    @test sum(loglike_marginal(like_ndl, y_ndl)) ≈ loglike(like_ndl, y_ndl)
+    @test vec(sum(loglike_marginal(like_ndl, Y_ndl), dims=1)) ≈ loglike(like_ndl, Y_ndl)
 end
 
 let
     obs_dim = length(std_obs_ndl)
-    mean_val = δ_ndl
+    mean_val = y_ndl
     post_zero    = MockModelPosterior(mean_val, zeros(obs_dim))
     post_nonzero = MockModelPosterior(mean_val, std_obs_ndl .^ 2)
     x = [0.0]
