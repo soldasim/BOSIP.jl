@@ -18,7 +18,7 @@ The additive floor `ε` follows the robust product-of-experts idea of
 
 With probability `α` the observation is considered corrupted and a uniform density `1/A` is used instead of `ℓ`:
 
-`ℓ'(δ) = (1 - α) * ℓ(δ) + α / A`
+`ℓ'(y) = (1 - α) * ℓ(y) + α / A`
 
 The resulting likelihood is normalized.
 
@@ -31,7 +31,7 @@ The resulting likelihood is normalized.
 
 A constant `ε` is directly added to the likelihood:
 
-`ℓ'(δ) = ℓ(δ) + ε`
+`ℓ'(y) = ℓ(y) + ε`
 
 The resulting likelihood is not normalized. The posterior is identical to the one
 of the mixture with `ε = α / ((1 - α) * A)`; only the absolute scale of the likelihood
@@ -68,22 +68,24 @@ end
 
 likelihood_kind(::RobustLikelihood) = JointOnly()
 
+y_dim(like::RobustLikelihood) = y_dim(like.like)
+
 _logaddexp(a, b) = max(a, b) + log1p(exp(-abs(a - b)))
 
 # `log(ℓ')` given `log(ℓ)`, or given `log(E[ℓ])`
 _robust_log(like::RobustLikelihood, log_ℓ) = _logaddexp(like.log_w + log_ℓ, like.log_ε)
 
-function loglike(like::RobustLikelihood, δ::AbstractVector{<:Real})
-    return _robust_log(like, loglike(like.like, δ))
+function loglike(like::RobustLikelihood, y::AbstractVector{<:Real})
+    return _robust_log(like, loglike(like.like, y))
 end
-function loglike(like::RobustLikelihood, δ::AbstractVector{<:Real}, x::AbstractVector{<:Real})
-    return _robust_log(like, loglike(like.like, δ, x))
+function loglike(like::RobustLikelihood, y::AbstractVector{<:Real}, x::AbstractVector{<:Real})
+    return _robust_log(like, loglike(like.like, y, x))
 end
-function loglike(like::RobustLikelihood, Δ::AbstractMatrix{<:Real})
-    return _robust_log.(Ref(like), loglike(like.like, Δ))
+function loglike(like::RobustLikelihood, Y::AbstractMatrix{<:Real})
+    return _robust_log.(Ref(like), loglike(like.like, Y))
 end
-function loglike(like::RobustLikelihood, Δ::AbstractMatrix{<:Real}, X::AbstractMatrix{<:Real})
-    return _robust_log.(Ref(like), loglike(like.like, Δ, X))
+function loglike(like::RobustLikelihood, Y::AbstractMatrix{<:Real}, X::AbstractMatrix{<:Real})
+    return _robust_log.(Ref(like), loglike(like.like, Y, X))
 end
 
 # `E[ℓ'] = w * E[ℓ] + ε`
@@ -128,5 +130,5 @@ function make_robust(like::CombinedLikelihood, ε::AbstractVector{<:Real})
     @assert length(ε) == length(like.likelihoods)
     any(l -> l isa RobustLikelihood, like.likelihoods) &&
         throw(ArgumentError("Some individual likelihoods are already `RobustLikelihood`s."))
-    return CombinedLikelihood(RobustLikelihood.(like.likelihoods, ε), like.δ_ranges)
+    return CombinedLikelihood(RobustLikelihood.(like.likelihoods, ε), like.y_ranges)
 end

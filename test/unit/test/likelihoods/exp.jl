@@ -30,7 +30,7 @@ let
 
         result_zero = f_zero(x)
         @test result_zero isa Real
-        # zero GP variance: log(E[exp(δ)]) = μ + 0.5 * 0 = μ = loglike at mean
+        # zero GP variance: log(E[exp(y)]) = μ + 0.5 * 0 = μ = loglike at mean
         @test result_zero ≈ μ
 
         result_nonzero = f_nonzero(x)
@@ -54,7 +54,7 @@ let
         result_vec = f_var(X)
         @test result_vec isa AbstractVector{<:Real}
         @test length(result_vec) == size(X, 2)
-        # Var[exp(δ)] ≥ 0, and for σ2 > 0 it is strictly positive
+        # Var[exp(y)] ≥ 0, and for σ2 > 0 it is strictly positive
         @test exp(f_var(x)) > 0
     end
 end

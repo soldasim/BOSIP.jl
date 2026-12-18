@@ -29,6 +29,8 @@ end
 
 likelihood_kind(::NormalSumLikelihood) = Marginalizable()
 
+y_dim(like::NormalSumLikelihood) = sum(like.sum_lengths)
+
 function _indexed_sum(y::AbstractVector{<:Real}, sum_lengths::Vector{Int})
     z = similar(y, length(sum_lengths))
     return _indexed_sum!(z, y, sum_lengths)

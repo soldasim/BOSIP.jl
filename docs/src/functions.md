@@ -109,8 +109,8 @@ evidence
 log_evidence
 ```
 
-The `like` and `loglike` functions evaluate the likelihood ``p(z_o|δ)`` (and its log) for a given
-model output `δ`. The `like_marginal` and `loglike_marginal` functions return the per-dimension
+The `like` and `loglike` functions evaluate the likelihood ``p(z_o|y)`` (and its log) for a given
+model output `y`. The `like_marginal` and `loglike_marginal` functions return the per-dimension
 contributions (only for [`Marginalizable`](@ref) likelihoods).
 
 ```@docs

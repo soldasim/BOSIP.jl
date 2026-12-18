@@ -4,6 +4,7 @@ module BOSIP
 export bosip!
 export estimate_parameters!, maximize_acquisition, eval_objective!
 export BosipProblem
+export scaled_model, default_surrogate
 export x_dim, y_dim
 
 export approx_posterior, posterior_mean, posterior_variance
@@ -23,6 +24,7 @@ export get_subset
 export approx_by_gauss_mix, GaussMixOptions
 
 ### Types
+export InferenceParameter, ObservableOutput
 export Likelihood, MonteCarloLikelihood
 export LikelihoodKind, Marginalizable, JointOnly, likelihood_kind
 export CombinedLikelihood, RobustLikelihood, make_robust, CustomLikelihood

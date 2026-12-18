@@ -27,6 +27,8 @@ end
 
 likelihood_kind(::BinomialLikelihood) = Marginalizable()
 
+y_dim(like::BinomialLikelihood) = length(like.z_obs)
+
 function loglike_marginal(like::BinomialLikelihood, y::AbstractVector{<:Real})
     y_ = clamp.(y, 0., 1.)
     return logpdf.(Binomial.(like.trials, y_), like.z_obs)
@@ -62,11 +64,11 @@ function log_marginal_likelihood_mean(::SampledPredictive, like::BinomialLikelih
     trials = like.trials
 
     function log_ml_mean(x::AbstractVector{<:Real})
-        dims = per_dim_predictive_samples(model_post, x; lower=0., upper=1.)
+        dims = per_dim_predictive_samples(like, model_post, x; lower=0., upper=1.)
         return [_binomial_atom_log_mean(ys, ws, trials[i], z_obs[i]) for (i, (ys, ws)) in enumerate(dims)]
     end
     function log_ml_mean(X::AbstractMatrix{<:Real})
-        dims = per_dim_predictive_samples(model_post, X; lower=0., upper=1.)
+        dims = per_dim_predictive_samples(like, model_post, X; lower=0., upper=1.)
         rows = [[_binomial_atom_log_mean((@view ys[:, j]), (@view ws[:, j]), trials[i], z_obs[i])
                  for j in axes(X, 2)]
                 for (i, (ys, ws)) in enumerate(dims)]
@@ -109,11 +111,11 @@ function log_sq_likelihood_mean(::SampledPredictive, like::BinomialLikelihood, m
     trials = like.trials
 
     function log_sq_like_mean(x::AbstractVector{<:Real})
-        dims = per_dim_predictive_samples(model_post, x; lower=0., upper=1.)
+        dims = per_dim_predictive_samples(like, model_post, x; lower=0., upper=1.)
         return sum(_binomial_atom_log_mean(ys, ws, trials[i], z_obs[i]; square=true) for (i, (ys, ws)) in enumerate(dims))
     end
     function log_sq_like_mean(X::AbstractMatrix{<:Real})
-        dims = per_dim_predictive_samples(model_post, X; lower=0., upper=1.)
+        dims = per_dim_predictive_samples(like, model_post, X; lower=0., upper=1.)
         per_dim_logs = [[_binomial_atom_log_mean((@view ys[:, j]), (@view ws[:, j]), trials[i], z_obs[i]; square=true)
                           for j in axes(X, 2)]
                          for (i, (ys, ws)) in enumerate(dims)]

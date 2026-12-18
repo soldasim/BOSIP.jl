@@ -9,6 +9,7 @@ include("main.jl")
 include("plots.jl")
 include("acquisition.jl")
 include("subset_problem.jl")
+include("problem_definition.jl")
 
 # Modules
 include("likelihoods/include.jl")

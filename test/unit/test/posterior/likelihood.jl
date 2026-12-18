@@ -134,3 +134,26 @@ end
     @test f_approx_ml(x) ≈ f_mean_ml(x)
     @test f_approx_l(x)  ≈ f_mean_l(x)
 end
+
+@testset "per_dim_predictive_samples: sliceable non-default posterior" begin
+    post = scaled_warped_gp_posterior()
+    like = NormalLikelihood(; z_obs=[0.5, 1.0], std_obs=[0.3, 0.4])
+    x = [2.5]
+    X = [1.5 2.5 3.5]
+
+    dims = BOSIP.per_dim_predictive_samples(like, post, x)
+    @test length(dims) == 2
+    for i in 1:2
+        ys, ws = BOSS.predictive_samples(BOSS.slice(post, i), x)
+        @test dims[i][1] ≈ ys
+        @test dims[i][2] ≈ ws
+    end
+
+    dims_X = BOSIP.per_dim_predictive_samples(like, post, X)
+    @test length(dims_X) == 2
+    for i in 1:2
+        ys, ws = BOSS.predictive_samples(BOSS.slice(post, i), X)
+        @test dims_X[i][1] ≈ ys
+        @test dims_X[i][2] ≈ ws
+    end
+end

@@ -18,6 +18,8 @@ end
 # so it is defined directly through `loglike` rather than `loglike_marginal`.
 likelihood_kind(::MvNormalLikelihood) = JointOnly()
 
+y_dim(like::MvNormalLikelihood) = length(like.z_obs)
+
 function loglike(like::MvNormalLikelihood, y::AbstractVector{<:Real})
     # return logpdf(MvNormal(y, like.Σ_obs), like.z_obs)
     return logpdf(MvNormal(like.z_obs, like.Σ_obs), y)
