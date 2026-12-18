@@ -8,12 +8,13 @@
 An inferred parameter of the simulator.
 
 Both `bounds` and the values passed to the simulator are in the simulator scale.
-The `scale` is only used to rescale the parameter (`x / scale`) for the surrogate model,
-so that it is of order one.
+The `scale` is only used to rescale the parameter (`x / scale`) for the surrogate model.
+It has almost no effect on the behavior of the method with the default surrogate
+and serves mostly for numerical safety. Set it to about `ub - lb`.
 
 ## Fields
 - `name::Symbol`: The name of the parameter.
-- `scale::Float64`: The typical magnitude of the parameter.
+- `scale::Float64`: The scale of the parameter (about `ub - lb`).
 - `bounds::Tuple{Float64, Float64}`: The lower and upper bound of the parameter.
 """
 struct InferenceParameter

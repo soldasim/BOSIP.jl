@@ -114,7 +114,7 @@ For full control over the domain, prior, likelihood and surrogate model, without
 or rescaling, use the constructor `BosipProblem(X, Y; f, domain, model, likelihood, x_prior, ...)`.
 
 ## Keywords
-- `f::Any`: The simulator `f(x) -> y`.
+- `f::Any`: The simulator `f(x) -> y`. Omit it for the recommendation mode (see [`bosip!`](@ref)).
 - `acquisition::BosipAcquisition`: Defines the acquisition function.
 - `model::SurrogateModel`: The surrogate model working in the rescaled space.
         Defaults to [`default_surrogate`](@ref). It is wrapped by [`scaled_model`](@ref).
@@ -125,7 +125,7 @@ or rescaling, use the constructor `BosipProblem(X, Y; f, domain, model, likeliho
 - `y_sets::Union{Nothing, Matrix{Bool}}`: See [`BosipProblem`](@ref).
 """
 function BosipProblem(data::ExperimentData, parameters::AbstractVector{InferenceParameter}, observables::AbstractVector{ObservableOutput};
-    f,
+    f = missing,
     acquisition = MaxVar(),
     model = default_surrogate(parameters, observables),
     likelihood = default_likelihood(observables),

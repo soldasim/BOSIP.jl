@@ -55,7 +55,7 @@ It does _not_ implement the `BOSS.AcquisitionFunction` API.
 struct DummyAcq <: AcquisitionFunction end
 
 function BosipProblem(data::ExperimentData;
-    f,
+    f = missing,
     domain,
     acquisition = MaxVar(),
     model,
