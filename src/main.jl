@@ -4,6 +4,11 @@
 
 Run the BOSIP method on the given `BosipProblem`.
 
+If the simulator is not provided (`f = missing`), the recommendation mode is used:
+the model is fitted if needed, and the parameters `X` for the next simulations
+are returned (one per column) instead of the `BosipProblem`.
+Add the simulation results via `BOSS.augment_dataset!` and call `bosip!` again.
+
 The `bosip!` function is a wrapper for `BOSS.bo!`,
 which implements the underlying Bayesian optimization procedure.
 
@@ -21,6 +26,7 @@ which implements the underlying Bayesian optimization procedure.
         select the next evaluation point in each iteration.
 - `term_cond::Union{<:BOSS.TermCond, <:BosipTermCond}`: Defines
         the termination condition of the whole procedure.
+        Ignored in the recommendation mode.
 - `options::BosipOptions`: Can be used to specify additional
         miscellaneous options.
 
@@ -54,14 +60,17 @@ function bosip!(bosip::BosipProblem;
     boss_term_cond = TermCondWrapper(term_cond, bosip)
     boss_options = create_boss_options(options, bosip)
 
-    bo!(bosip.problem;
+    res = bo!(bosip.problem;
         model_fitter,
         acq_maximizer,
         term_cond = boss_term_cond,
         options = boss_options,
     )
-    return bosip
+    return _bosip_result(bosip, res)
 end
+
+_bosip_result(bosip::BosipProblem, ::BossProblem) = bosip
+_bosip_result(::BosipProblem, X::AbstractArray{<:Real}) = X
 
 function _init_problem!(bosip::BosipProblem, options::BosipOptions)
     # replace the default options
